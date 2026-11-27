@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+  schedule:
+    - cron: "0 2 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Show Chrome version
+        run: google-chrome --version
+
+      - name: Run tests
+        run: mvn -B -ntp test -Dsurefire.suiteXmlFiles=SuitesXML/TestNG-Local.xml
+
+      - name: Write summary
+        if: always()
+        run: |
+          {
+            echo "### AutoVD-Java-Selenium"
+            echo ""
+            echo "- Trigger: `${{ github.event_name }}`"
+            echo "- Suite: `SuitesXML/TestNG-Local.xml`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-artifacts
+          path: |
+            Report-ScreenShot/**
+            target/surefire-reports/**
+          retention-days: 14
+          if-no-files-found: ignore
